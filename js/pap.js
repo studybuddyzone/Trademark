@@ -73,6 +73,12 @@ async function ping(){if(C.mode==='demo'){conn();return}
   kb.innerHTML='<label class="pap-lbl">Backend API key (ek baar daalo, save ho jayegi)<input type="password" id="pap-key2" autocomplete="off" placeholder="Render wali API_KEY"></label>'+
    '<label class="pap-lbl">Serper.dev key (Google Search ke liye)<input type="password" id="pap-gkey2" autocomplete="off" placeholder="serper.dev wali key"></label>';
   w.after(kb);
+  const be=document.createElement('div');be.className='pap-row';be.style.margin='0 0 12px';
+  be.innerHTML='<label class="pap-lbl">Backend kahan chale<select id="pap-be"><option value="render">Render (online)</option><option value="local">Mera computer (run-local.bat chalao)</option></select></label>';
+  w.after(be);
+  const RENDER='https://pdf-automation-pro-api.onrender.com',LOCAL='http://127.0.0.1:8000';
+  $('#pap-be').value=/127\.0\.0\.1|localhost/.test(C.api)?'local':'render';
+  $('#pap-be').onchange=e=>{C.api=e.target.value==='local'?LOCAL:RENDER;ls.set('pap_api',C.api);const a=$('#ps-api');if(a)a.value=C.api;S.online=false;ping()};
   const k2=$('#pap-key2'),g2=$('#pap-gkey2');k2.value=C.key;g2.value=C.gkey;
   k2.oninput=()=>{C.key=k2.value.trim();ls.set('pap_key',C.key);const a=$('#ps-key');if(a)a.value=C.key;S.online=false};
   g2.oninput=()=>{C.gkey=g2.value.trim();ls.set('pap_gkey',C.gkey);const b=$('#ps-gkey');if(b)b.value=C.gkey};
