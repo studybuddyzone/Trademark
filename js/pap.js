@@ -7,7 +7,7 @@ const fmt=b=>b==null?'—':b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/
 const icons=()=>window.lucide&&lucide.createIcons();
 /* >>> Backend ki API_KEY (Render pe jo API_KEY set hai) SIRF EK BAAR yahan paste karo. Phir Settings me kuch daalna nahi padega. <<< */
 const DEFAULT_API_KEY='';
-const C={key:ls.get('pap_key','')||DEFAULT_API_KEY,api:ls.get('pap_api','https://pdf-automation-pro-api.onrender.com'),mode:ls.get('pap_mode','live'),poll:+ls.get('pap_poll',1500),gkey:ls.get('pap_gkey',''),src:ls.get('pap_src','google')};
+const C={key:ls.get('pap_key','')||DEFAULT_API_KEY,api:ls.get('pap_api','https://pdf-automation-pro-api.onrender.com'),mode:ls.get('pap_mode','live'),poll:+ls.get('pap_poll',1500),gkey:ls.get('pap_gkey',''),src:ls.get('pap_src','both')};
 const S={cur:0,id:null,state:'idle',st:{disc:0,scan:0,pdfs:0,dup:0},pdfs:[],sel:new Set(),filter:'all',log:[],jobs:[],dled:0,fail:0,bytes:0,t:null,online:false};
 const toast=m=>{const t=document.createElement('div');t.className='pap-toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3500)};
 const logp=(m,l)=>{S.log.push({t:new Date().toLocaleTimeString(),m,l});if(S.log.length>500)S.log.shift();drawLog()};
@@ -65,7 +65,7 @@ async function ping(){if(C.mode==='demo'){conn();return}
 (function(){
  const url=$('#pap-url');if(url&&!$('#pap-src')){
   const w=document.createElement('div');w.className='pap-row';w.style.margin='0 0 12px';
-  w.innerHTML='<label class="pap-lbl">Discovery source<select id="pap-src"><option value="google">Google Search (site:domain filetype:pdf)</option><option value="crawler">Website crawler (purana)</option></select></label>';
+  w.innerHTML='<label class="pap-lbl">Discovery source<select id="pap-src"><option value="both">Google + poori website crawl (sabse zyada PDF)</option><option value="google">Sirf Google Search</option><option value="crawler">Sirf website crawl</option></select></label>';
   url.closest('.pap-row').after(w);
   $('#pap-src').value=C.src;$('#pap-src').onchange=e=>{C.src=e.target.value;ls.set('pap_src',C.src)};
   /* keys right on the scanner page: type once, auto-saved in this browser */
