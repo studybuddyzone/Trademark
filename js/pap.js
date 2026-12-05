@@ -24,6 +24,7 @@ const Live={
  ctl:(id,a)=>post(`/api/scan/${id}/${a}`),                 // pause|resume|cancel
  results:id=>call(`/api/scan/${id}/results`),              // -> {pdfs:[{id,filename,url,source_url,size,pages,status}]}
  job:(zip,ids)=>post(zip?'/api/download/zip':'/api/download/selected',{scan_id:S.id,pdf_ids:ids}), // -> {job_id}
+ check:ids=>post('/api/download/check',{scan_id:S.id,pdf_ids:ids}),
  jstatus:j=>call(`/api/download/${j}/status`),             // -> {state,progress,downloaded,failed,bytes,filename,error}
  blob:async u=>{const r=await fetch(base()+u,{headers:hdrs()});if(!r.ok)throw new Error('HTTP '+r.status);return r},
  jfile:j=>`/api/download/${j}/file`
@@ -101,16 +102,33 @@ async function start(){const url=$('#pap-url').value.trim();
 async function ctl(a){if(!S.id)return toast('No active scan');try{await E().ctl(S.id,a);logp('Scan '+a+' requested');if(a!=='cancel'&&S.state!=='done')S.state=a==='pause'?'paused':'running';stats()}catch(e){toast(a+' failed: '+e.message)}}
 
 /* ---- downloads / zip ---- */
-async function job(ids,zip,label,barEl,stEl,linkEl){if(!ids.length)return toast('Nothing selected');
+/* ONE request -> ONE ZIP: the browser POSTs a form and the server streams the ZIP straight into Downloads (no jobs, no polling). */
+async function job(ids,zip,label,barEl,stEl,linkEl){
+ if(!ids.length)return toast('Nothing selected');
+ if(C.mode==='demo')return toast('Demo mode me real download nahi hota');
+ const j={label,state:'checking server...',progress:0};S.jobs.unshift(j);jobs();if(stEl)stEl.textContent=j.state;
+ try{
+  for(let k=0;;k++){try{await Live.check(ids);break}catch(e){
+    if(!(/429|Failed to fetch|NetworkError/.test(e.message))||k>=24)throw e;
+    j.state=/429/.test(e.message)?'waiting: pehla ZIP pura ho raha hai...':'server jag raha hai (Render free plan, ~1 min)...';jobs();if(stEl)stEl.textContent=j.state;await new Promise(z=>setTimeout(z,5000))}}
+  let fr=document.getElementById('pap-dlframe');
+  if(!fr){fr=document.createElement('iframe');fr.id='pap-dlframe';fr.name='pap-dlframe';fr.style.display='none';document.body.appendChild(fr)}
+  const f=document.createElement('form');f.method='POST';f.action=base()+'/api/download/stream';f.target='pap-dlframe';f.style.display='none';
+  [['key',C.key],['scan_id',S.id],['ids',ids.join(',')]].forEach(([n,v])=>{const i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i)});
+  document.body.appendChild(f);f.submit();f.remove();
+  j.state='ZIP ban raha hai aur download shuru ho raha hai — browser ke Downloads me dekho (badi ZIP me kuch minute lag sakte hain)';j.progress=100;jobs();if(stEl)stEl.textContent='started';if(barEl)barEl.style.width='100%';
+  toast('Download shuru: '+ids.length+' PDFs ek ZIP me');
+ }catch(e){j.state='failed';j.error=e.message;jobs();toast(e.message)}}
+async function jobLegacy(ids,zip,label,barEl,stEl,linkEl){if(!ids.length)return toast('Nothing selected');
  const j={label,state:'queued',progress:0};S.jobs.unshift(j);jobs();
- try{const r=await E().job(zip,ids);const id=r.job_id;j.state='running';
+ try{let r;for(let k=0;;k++){try{r=await E().job(zip,ids);break}catch(e){if(!/429/.test(e.message)||k>=24)throw e;j.state='waiting for a free slot...';jobs();await new Promise(z=>setTimeout(z,5000))}}const id=r.job_id;j.state='running';
   let bad=0;const t=setInterval(async()=>{try{const s=await Live.jstatus(id);bad=0;j.state=s.state;j.progress=s.progress||0;j.error=s.error;
     if(barEl)barEl.style.width=j.progress+'%';if(stEl)stEl.textContent=s.state+' ('+j.progress+'%)';jobs();
     if(s.state==='done'||s.state==='failed'){clearInterval(t);S.dled+=s.downloaded||0;S.fail+=s.failed||0;S.bytes+=s.bytes||0;stats();
      if(s.state==='done'){refreshResults();const go=()=>save(id);if(linkEl){linkEl.href='#';linkEl.onclick=e=>{e.preventDefault();go()};linkEl.style.display='inline-flex'}else go()}if(s.state==='failed')toast(s.error||'Download failed')}}
    catch(e){if(++bad<90){j.state='running (reconnecting...)';jobs();return}clearInterval(t);j.state='failed';j.error=e.message;jobs()}},1000)}
  catch(e){j.state='failed';j.error=e.message;jobs();toast(e.message)}}
-async function save(id){try{const r=await Live.blob(Live.jfile(id)),m=/filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(r.headers.get('content-disposition')||''),a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=m?decodeURIComponent(m[1]):'download';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){toast('Save failed: '+e.message)}}
+async function save(id){try{const a=document.createElement('a');a.href=base()+Live.jfile(id)+(C.key?'?key='+encodeURIComponent(C.key):'');a.download='';document.body.appendChild(a);a.click();a.remove();toast('Download shuru ho gaya (browser ke Downloads me dekho)')}catch(e){toast('Save failed: '+e.message)}}
 const avail=()=>S.pdfs.filter(p=>p.status!=='failed').map(p=>p.id);
 
 /* ---- PDF reader (PDF.js) ---- */
